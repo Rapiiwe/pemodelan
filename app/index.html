@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Simulasi Antrean Kasir Supermarket</title>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap">
+  <link rel="stylesheet" href="css/style.css">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+</head>
+<body>
+  <div class="layout">
+    <!-- ======= SIDEBAR: Panel Kontrol Parameter ======= -->
+    <aside class="sidebar">
+      <div class="side-head"><span class="logo"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16M9 5v4M15 10v4M8 15v4"/></svg></span><h2>Parameter Model</h2><p class="hint">Konfigurasi M/M/c</p></div>
+
+      <div class="field">
+        <label for="inp-c">Jumlah kasir (c)</label>
+        <div class="field-row">
+          <input type="range" id="sld-c" min="1" max="10" step="1" value="1">
+          <input type="number" id="inp-c" min="1" max="10" step="1" value="1">
+        </div>
+        <div class="scale"><span>1</span><span>5</span><span>10 kasir</span></div>
+      </div>
+
+      <div class="field">
+        <label for="inp-lambda">Laju Kedatangan (λ)</label>
+        <div class="unit"><input type="number" id="inp-lambda" min="0.1" max="10" step="0.1" value="1.2"><span>pelanggan/menit</span></div>
+      </div>
+
+      <div class="field">
+        <label for="inp-mu">Laju Pelayanan (μ)</label>
+        <div class="unit"><input type="number" id="inp-mu" min="0.1" max="10" step="0.1" value="0.8"><span>pelanggan/menit</span></div>
+      </div>
+
+      <div class="field">
+        <label for="inp-T">Durasi Simulasi (T)</label>
+        <div class="unit"><input type="number" id="inp-T" min="60" max="1440" step="10" value="60"><span>menit</span></div>
+      </div>
+
+      <div class="field">
+        <label for="inp-R">Jumlah replikasi R (min 30)</label>
+        <input type="number" id="inp-R" min="30" step="1" value="30">
+      </div>
+
+      <div class="field">
+        <label for="inp-seed">Random seed</label>
+        <div class="field-row">
+          <input type="number" id="inp-seed" step="1" value="40">
+          <button type="button" id="btn-random-seed" class="btn-secondary">Acak</button>
+        </div>
+      </div>
+
+      <div class="field">
+        <label for="inp-target-wq">Target Wq</label>
+        <div class="unit"><input type="number" id="inp-target-wq" min="0.1" step="0.1" value="5"><span>menit</span></div>
+      </div>
+
+      <div class="side-actions">
+        <button type="button" id="btn-run" class="btn-primary"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5l11 7-11 7z"/></svg>Jalankan Simulasi</button>
+        <button type="button" id="btn-reset" class="btn-secondary"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12a7 7 0 107-7H8M10 2L7 5l3 3"/></svg>Reset</button>
+      </div>
+
+      <p id="form-error" class="form-error" hidden></p>
+    </aside>
+
+    <!-- ======= MAIN: Tab Area ======= -->
+    <main class="content">
+      <header class="topbar">
+        <button type="button" id="btn-menu" class="btn-secondary" aria-label="Buka parameter">☰</button>
+        <h1>Simulasi Interaktif Antrean Kasir Supermarket</h1>
+        <span class="badge">M/M/c Discrete Event Simulation</span>
+        <button type="button" id="btn-export-top" class="btn-secondary"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>Export CSV</button>
+      </header>
+      <nav class="tabs" role="tablist">
+        <button type="button" class="tab-btn active" data-tab="tab-single" role="tab"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Simulasi Tunggal</button>
+        <button type="button" class="tab-btn" data-tab="tab-compare" role="tab"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8h14l-4-4M21 16H7l4 4"/></svg>Komparasi Skenario</button>
+        <button type="button" class="tab-btn" data-tab="tab-validation" role="tab"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 4v6c0 4-8 8-8 8s-8-4-8-8V7zM8 12l3 3 5-6"/></svg>Verifikasi &amp; Validasi</button>
+        <button type="button" class="tab-btn" data-tab="tab-sensitivity" role="tab"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7l6 5 5-4 7 6M3 14l6 5 5-4 7 6"/></svg>Analisis Sensitivitas</button>
+      </nav>
+
+      <!-- TAB 1: Simulasi Tunggal -->
+      <section id="tab-single" class="tab-panel active">
+        <div class="kpi-row" id="kpi-cards">
+<div class="kpi-card"><span class="kpi-label">Rata-rata Waktu Tunggu (Wq)<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 100 18 9 9 0 000-18zM12 7v5l3 2"/></svg></span><span class="kpi-value" id="kpi-wq">—</span><small id="sub-wq"></small></div>
+<div class="kpi-card"><span class="kpi-label">Rata-rata Panjang Antrean (Lq)<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11M4 6h1M4 12h1M4 18h1"/></svg></span><span class="kpi-value" id="kpi-lq">—</span><small id="sub-lq">Rata-rata terhadap waktu</small></div>
+<div class="kpi-card"><span class="kpi-label">Panjang Antrean Maksimum<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 11a3 3 0 100-6 3 3 0 000 6zM3 20c0-7 12-7 12 0M16 5a3 3 0 010 6M18 15c2 1 3 2 3 5"/></svg></span><span class="kpi-value" id="kpi-maxqueue">—</span><small id="sub-maxqueue">Rata-rata puncak per replikasi</small></div>
+<div class="kpi-card"><span class="kpi-label">Waktu Tunggu Maksimum<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h10M7 21h10M8 3c0 6 8 12 8 18M16 3c0 6-8 12-8 18"/></svg></span><span class="kpi-value" id="kpi-maxwait">—</span><small id="sub-maxwait">Rata-rata tunggu terlama per replikasi</small></div>
+<div class="kpi-card"><span class="kpi-label">Utilisasi Kasir (ρ)<small id="rho-pill" class="pill"></small></span><span class="kpi-value" id="kpi-rho">—</span><div class="bar"><i id="rho-bar"></i></div></div>
+<div class="kpi-card"><span class="kpi-label">Total Pelanggan Dilayani<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h3l2 11h10l2-8H7M9 20h1M17 20h1"/></svg></span><span class="kpi-value" id="kpi-served">—</span><small id="sub-served">Rata-rata dari R replikasi</small></div>
+</div>
+
+        <div class="panel">
+          <div class="head"><div><h3>Visualisasi Antrean (Replikasi #1)</h3><p class="hint">Simulasi top-down antrean FIFO menuju konter kasir aktif</p></div><div class="tools"><span id="anim-clock" class="chip">t = 0.0 mnt</span><span class="speed"><button type="button" id="btn-anim-play"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5l11 7-11 7z"/></svg>Play</button><button type="button" id="btn-anim-pause">Pause</button></span><span class="speed"><button type="button" data-speed="1" class="active">1x</button><button type="button" data-speed="2">2x</button><button type="button" data-speed="5">5x</button></span></div></div>
+          <canvas id="queue-canvas" width="880" height="220"></canvas>
+          <div class="legend"><span style="--d:#2563eb">Pelanggan Mengantre (FIFO)</span><span style="--d:#059669">Kasir Aktif (Melayani)</span><span style="--d:#cbd5e1">Kasir Idle (Kosong)</span></div>
+        </div>
+
+        <div class="chart-grid">
+          <div class="panel">
+            <div class="head"><div><h3>Waktu Tunggu per Pelanggan</h3><p class="hint">X: Indeks Kedatangan · Y: Menit</p></div><div class="tools"><span class="chip">Replikasi #1</span></div></div>
+            <canvas id="chart-waittime"></canvas>
+          </div>
+          <div class="panel">
+            <div class="head"><div><h3>Distribusi Waktu Tunggu Antar-Replikasi</h3><p class="hint">Histogram Mean Wq &amp; Batas 95% CI</p></div><div class="tools"><span class="chip" id="chip-R">R = 30 run</span></div></div>
+            <canvas id="chart-distribution"></canvas>
+          </div>
+          <div class="panel">
+            <div class="head"><div><h3>Panjang Antrean vs Waktu (Replikasi #1)</h3><p class="hint">X: Waktu Simulasi (menit) · Y: Jumlah Pelanggan Mengantre</p></div><div class="tools"><span class="chip">Step Chart</span></div></div>
+            <canvas id="chart-queuelength"></canvas>
+          </div>
+        </div>
+
+        <div class="panel insight-panel">
+          <span class="logo"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6M10 21h4M12 3a6 6 0 00-3 11v2h6v-2a6 6 0 00-3-11z"/></svg></span><h3>Auto-Insight Simulasi</h3>
+          <p id="insight-single">Jalankan simulasi untuk melihat kesimpulan.</p>
+        </div>
+
+        <button type="button" id="btn-export-replications" hidden></button>
+      </section>
+
+      <!-- TAB 2: Komparasi Skenario -->
+      <section id="tab-compare" class="tab-panel">
+        <div class="panel">
+          <div class="head"><div><h3>Konfigurasi Skenario Antrean</h3><p class="hint">Ubah nama, jumlah kasir (c), λ, dan μ pada setiap skenario (maks. 3 baris)</p></div><div class="tools"><button type="button" id="btn-add-scenario" class="btn-secondary">+ Tambah Skenario</button>
+            <button type="button" id="btn-run-scenarios" class="btn-primary">Jalankan Semua Skenario</button></div></div>
+          <table class="data-table" id="scenario-def-table">
+            <thead>
+              <tr><th>Nama Skenario</th><th>Kasir (c)</th><th>Laju Kedatangan (λ)</th><th>Laju Pelayanan (μ)</th><th>Aksi</th></tr>
+            </thead>
+            <tbody id="scenario-def-body"></tbody>
+          </table>
+        </div>
+
+        <div class="chart-grid">
+        <div class="panel">
+          <h3>Tabel Perbandingan Hasil</h3>
+          <div class="table-scroll">
+            <table class="data-table" id="scenario-result-table">
+              <thead>
+                <tr><th>Skenario</th><th>c</th><th>Wq ± SD</th><th>Lq Maks</th><th>ρ</th><th>Dilayani</th></tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="panel">
+          <h3>Perbandingan Metrik Skenario</h3>
+          <canvas id="chart-comparison"></canvas>
+        </div>
+        </div>
+
+        <div class="panel insight-panel">
+          <span class="logo"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6M10 21h4M12 3a6 6 0 00-3 11v2h6v-2a6 6 0 00-3-11z"/></svg></span><h3>Rekomendasi Efisiensi</h3>
+          <p id="insight-compare">Jalankan semua skenario untuk melihat kesimpulan.</p>
+        </div>
+
+        <button type="button" id="btn-export-summary" hidden></button>
+      </section>
+
+      <!-- TAB 3: Verifikasi & Validasi -->
+      <section id="tab-validation" class="tab-panel">
+<div class="panel"><div class="head"><div><h3>Verifikasi: Simulasi vs Rumus Analitik M/M/c</h3><p class="hint">Toleransi selisih relatif &lt; 10% · R=1000, T=5000, warm-up=500</p></div><div class="tools"><button type="button" id="btn-run-validation" class="btn-primary"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5l11 7-11 7z"/></svg>Jalankan Validasi</button><button type="button" id="btn-extreme-test" class="btn-secondary">Jalankan Uji Kasus Ekstrem</button></div></div><table class="data-table" id="validation-table"><thead><tr><th>Metrik</th><th>Hasil Simulasi</th><th>Rumus Analitik M/M/c</th><th>Selisih Relatif (%)</th><th>Status</th></tr></thead><tbody></tbody></table></div>
+<div class="panel"><div class="head"><div><h3>Uji Kasus Ekstrem</h3><p class="hint">Beban rendah, mendekati jenuh, dan overload (ρ ≥ 1)</p></div><div class="tools"></div></div><div id="extreme-result"><p class="hint">Klik “Jalankan Uji Kasus Ekstrem”.</p></div></div>
+<div class="panel"><div class="head"><div><h3>Uji Kecocokan Distribusi (Goodness-of-Fit)</h3><p class="hint">Distribusi Eksponensial untuk Waktu Antar-Kedatangan (λ) dan Waktu Pelayanan (μ), replikasi pertama</p></div><div class="tools"></div></div><table class="data-table" id="gof-table"><thead><tr><th>Sampel</th><th>χ²</th><th>df</th><th>p-value</th><th>Kesimpulan (α = 0,05)</th></tr></thead><tbody></tbody></table><div class="chart-grid"><div><h4>Antar-Kedatangan</h4><canvas id="chart-gof-interarrival"></canvas></div><div><h4>Pelayanan</h4><canvas id="chart-gof-service"></canvas></div></div><p class="hint">Bar: observasi. Garis: eksponensial teoretis. χ² dihitung dengan 10 bin berpeluang sama.</p></div>
+</section>
+
+      <!-- TAB 4: Analisis Sensitivitas -->
+      <section id="tab-sensitivity" class="tab-panel">
+        <div class="panel">
+          <div class="sweep">
+            <label>Pilih Parameter
+              <select id="sens-param">
+                <option value="c">Jumlah kasir (c)</option>
+                <option value="lambda">Laju kedatangan (λ)</option>
+                <option value="mu">Laju pelayanan (μ)</option>
+              </select>
+            </label>
+            <label>Min <input type="number" id="sens-min" value="1" step="0.1"></label>
+            <label>Max <input type="number" id="sens-max" value="6" step="0.1"></label>
+            <label>Step <input type="number" id="sens-step" value="1" step="0.1"></label>
+            
+          <button type="button" id="btn-run-sweep" class="btn-primary">Jalankan Sweep</button><button type="button" id="btn-export-sweep" class="btn-secondary">Ekspor CSV</button>
+          </div>
+        </div>
+
+        <div class="panel">
+          <h3>Tren Wq dan Utilisasi (ρ) dengan Pita 95% CI</h3>
+          <div style="position:relative;height:280px"><canvas id="chart-sensitivity"></canvas></div>
+        </div>
+
+        <div class="panel">
+          <h3>Tabel Hasil Sweep</h3>
+          <div class="table-scroll">
+            <table class="data-table" id="sensitivity-table">
+              <thead><tr><th>Nilai Parameter</th><th>Mean Wq (menit)</th><th>95% CI Wq</th><th>Utilisasi (ρ)</th><th>Status Sistem</th></tr></thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script src="js/engine/rng.js"></script>
+  <script src="js/engine/event-queue.js"></script>
+  <script src="js/engine/simulation.js"></script>
+  <script src="js/engine/replication.js"></script>
+  <script src="js/engine/validation.js"></script>
+  <script src="js/engine/sensitivity.js"></script>
+  <script src="js/ui/charts.js"></script>
+  <script src="js/ui/canvas-animation.js"></script>
+  <script src="js/ui/insights.js"></script>
+  <script src="js/ui/scenario-compare.js"></script>
+  <script src="js/ui/export.js"></script>
+  <script src="js/ui/dashboard.js"></script>
+  <script src="js/main.js"></script>
+</body>
+</html>
